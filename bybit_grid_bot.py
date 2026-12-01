@@ -368,8 +368,8 @@ class Grid:
                         else (a.tp_usdt if a.tp_usdt > 0 else None))
         lo, hi = float(cand["lower"]), float(cand["upper"])
         if getattr(a, "fixed_step", 0) > 0:
-            # фиксированная сетка: 2 ордера Buy ниже и 2 Sell выше цены, шаг fixed_step %, лоты равные
-            self.n, self.geo, self.lotk, cfg = 4, False, 1.0, {}
+            # фиксированная сетка: 2 ордера Buy ниже и 2 Sell выше цены, шаг fixed_step %, дальний лот в 2 раза больше ближнего
+            self.n, self.geo, self.lotk, cfg = 4, False, 2.0, {}
             k = a.fixed_step / 100
             lo, hi = float(price) * (1 - 2 * k), float(price) * (1 + 2 * k)
         wm = float(cfg.get("wmult", 1.0))
