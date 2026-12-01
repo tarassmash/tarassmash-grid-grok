@@ -815,7 +815,18 @@ def day_pnl(add=None):
 
 
 def cap_size(s, a, c):
-    """Лимит маржи: не больше --ai-max-bal-pct %% свободного баланса. Уменьшает c["size"]."""
+    """Лимит маржи: не больше --ai-max-bal-pct %% свободного баланса. Уменьшает c["size"].
+    DEPOSIT_PCT > 0: маржа сетки = ровно X %% свободного баланса (вместо --budget)."""
+    if a.deposit_pct > 0 and not a.dry:
+        try:
+            free = available(s)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Свободный баланс не получен (%s) — сетку пока не ставлю", e)
+            return {**c, "size": 0.0}
+        margin = free * a.deposit_pct / 100
+        log.info("%s: маржа %.2f$ (%g%% свободных %.2f$)", c["symbol"], margin, a.deposit_pct, free)
+        web.update(budget=round(margin, 2))
+        return {**c, "size": margin / a.budget}
     if a.ai_max_bal_pct <= 0 or a.dry:
         return c
     try:
@@ -958,6 +969,10 @@ def main():
     a.max_levels = max(2, min(40, a.max_levels))
     if a.ai:
         a.nn = True
+    # DEPOSIT_PCT=90: монеты берёт сканер (нейросеть только учится), маржа сетки — X % свободного баланса
+    a.deposit_pct = min(95.0, max(0.0, float(os.getenv("DEPOSIT_PCT") or 0)))
+    if a.deposit_pct > 0:
+        a.ai = a.nn = False
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
                         stream=sys.stdout, force=True)
@@ -987,8 +1002,10 @@ def main():
     log.info("Нейросеть: решения %s%s | ансамбль %d сетей, осторожность %g | лимиты: маржа ≤ %g%% свободного баланса, "
              "убыток за сутки ≤ %g$", "ВКЛ" if a.nn else "выкл", " (AI_CONTROL)" if a.ai else "",
              a.nn_ensemble, a.nn_risk, a.ai_max_bal_pct, a.ai_day_loss)
-    web.update(ai_limits=("только нейросеть (AI_CONTROL)" if a.ai else "нейросеть" if a.nn else "обычные настройки (--no-nn)")
-               + f" · маржа ≤ {a.ai_max_bal_pct:g}% свободного · стоп-день −{a.ai_day_loss:g}$")
+    web.update(ai_limits=("только нейросеть (AI_CONTROL)" if a.ai else "нейросеть" if a.nn else "сканер, обычные настройки")
+               + (f" · маржа {a.deposit_pct:g}% свободного" if a.deposit_pct > 0
+                  else f" · маржа ≤ {a.ai_max_bal_pct:g}% свободного")
+               + f" · стоп-день −{a.ai_day_loss:g}$")
     day_pnl()
     err = check_access(s, a)
     if err:
