@@ -979,6 +979,8 @@ def main():
     if a.deposit_pct > 0:
         a.ai = a.nn = False
     # FIXED_STEP_PCT=1 (по умолчанию): плечо 3x, по 2 лимитки с каждой стороны, между ними 1%; 0 — выключить
+    if os.getenv("AI_DAY_LOSS") not in (None, ""):      # AI_DAY_LOSS=0 — снять дневной лимит убытка
+        a.ai_day_loss = float(os.getenv("AI_DAY_LOSS"))
     a.fixed_step = max(0.0, float(os.getenv("FIXED_STEP_PCT") or 1))
     if a.fixed_step > 0:
         a.leverage = 3.0
