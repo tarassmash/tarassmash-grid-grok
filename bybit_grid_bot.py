@@ -620,6 +620,21 @@ class Grid:
 
     def follow(self, price):
         """Цена ушла за край сетки -> перестроить сетку той же ширины вокруг цены."""
+        if getattr(self.a, "fixed_step", 0) > 0:
+            # фиксированная сетка: всегда 2 Buy ниже и 2 Sell выше цены — перецентровка, когда цена ушла
+            # от центра больше чем на пол-шага
+            k = self.a.fixed_step / 100
+            center = float(self.levels[2])
+            if abs(price - center) / center < k * 0.5 or time.time() - getattr(self, "recentered", 0) < 5:
+                return
+            self.recentered = time.time()
+            self.cancel_grid()
+            self.set_levels(price * (1 - 2 * k), price * (1 + 2 * k))
+            self.layout(price)
+            self.shifts += 1
+            log.info("%s: перецентровка 2+2 (%d): %s … %s", self.sym, self.shifts, self.lower, self.upper)
+            self.refill()
+            return
         edge = self.step_price * self.shift_steps
         if self.lower - edge <= price <= self.upper + edge:
             self.out_since = None
