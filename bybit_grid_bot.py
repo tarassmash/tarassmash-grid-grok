@@ -367,6 +367,11 @@ class Grid:
         self.tp_usdt = (self.budget * self.lev * float(cfg["tp"]) / 100 if cfg.get("tp")
                         else (a.tp_usdt if a.tp_usdt > 0 else None))
         lo, hi = float(cand["lower"]), float(cand["upper"])
+        if getattr(a, "fixed_step", 0) > 0:
+            # фиксированная сетка: 2 ордера Buy ниже и 2 Sell выше цены, шаг fixed_step %, лоты равные
+            self.n, self.geo, self.lotk, cfg = 4, False, 1.0, {}
+            k = a.fixed_step / 100
+            lo, hi = float(price) * (1 - 2 * k), float(price) * (1 + 2 * k)
         wm = float(cfg.get("wmult", 1.0))
         if wm != 1.0:
             mid = (lo + hi) / 2
@@ -973,6 +978,10 @@ def main():
     a.deposit_pct = min(95.0, max(0.0, float(os.getenv("DEPOSIT_PCT") or 0)))
     if a.deposit_pct > 0:
         a.ai = a.nn = False
+    # FIXED_STEP_PCT=1 (по умолчанию): плечо 3x, по 2 лимитки с каждой стороны, между ними 1%; 0 — выключить
+    a.fixed_step = max(0.0, float(os.getenv("FIXED_STEP_PCT") or 1))
+    if a.fixed_step > 0:
+        a.leverage = 3.0
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
                         stream=sys.stdout, force=True)
